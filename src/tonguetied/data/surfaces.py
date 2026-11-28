@@ -53,6 +53,41 @@ CLASS_SURFACES: dict[Lang, dict[str, tuple[str, ...]]] = {
     },
 }
 
+# Spellings that appear only in the test split: training, the rules baseline and dev never see them, so the test
+# set measures reading a class name, not recalling one (Entry 2 of docs/design-log.md).
+HELD_OUT_CLASS_SURFACES: dict[Lang, dict[str, tuple[str, ...]]] = {
+    "en": {
+        "SL": ("sleeper coach",),
+        "3A": ("3rd AC", "three tier AC"),
+        "2A": ("2nd AC", "two tier AC"),
+        "1A": ("1st AC",),
+        "CC": ("AC chair",),
+        "EC": ("executive class",),
+        "2S": ("2nd sitting",),
+        "3E": ("3AC economy",),
+    },
+    "hi-Latn": {
+        "SL": ("sleepar", "slpr"),
+        "3A": ("teesra AC", "3rd AC"),
+        "2A": ("dusra AC", "2nd AC"),
+        "1A": ("1st AC",),
+        "CC": ("chair kaar",),
+        "EC": ("executive class",),
+        "2S": ("second seating",),
+        "3E": ("3 AC economy",),
+    },
+    "hi-Deva": {
+        "SL": ("स्लीपर कोच",),
+        "3A": ("थ्री एसी", "3 एसी"),
+        "2A": ("टू एसी", "2 एसी"),
+        "1A": ("1 एसी", "फर्स्ट क्लास एसी"),
+        "CC": ("चेयरकार",),
+        "EC": ("एग्जीक्यूटिव क्लास",),
+        "2S": ("सेकंड सीटिंग",),
+        "3E": ("3 इकॉनमी",),
+    },
+}
+
 STATUS_SURFACES: dict[Lang, dict[str, tuple[str, ...]]] = {
     "en": {
         "CNF": ("confirmed", "it's confirmed", "status CNF"),
@@ -79,7 +114,7 @@ QUOTA_CLAUSES: dict[Lang, tuple[str, ...]] = {
 
 # The fare forms each language's users write (the rest of `available_forms` do not occur in that language).
 FARE_FORMS: dict[Lang, tuple[str, ...]] = {
-    "en": ("digits", "indian_commas", "rupee_symbol", "rs_prefix", "k_suffix", "digits_with_words", "en_words"),
+    "en": ("digits", "indian_commas", "rupee_symbol", "rs_prefix", "k_suffix", "digits_with_en_words", "en_words"),
     "hi-Latn": (
         "digits",
         "indian_commas",
@@ -122,9 +157,10 @@ def count_word(n: int, lang: Lang, rng: random.Random) -> tuple[str, str]:
     return _HINDI[n][1][0], "words"
 
 
-def class_surface(code: str, lang: Lang, rng: random.Random) -> Surface:
-    options = CLASS_SURFACES[lang][code]
-    text = rng.choice(options)
+def class_surface(code: str, lang: Lang, rng: random.Random, held_out: bool = False) -> Surface:
+    if held_out and rng.random() < 0.6:
+        return Surface(rng.choice(HELD_OUT_CLASS_SURFACES[lang][code]), "class:held_out")
+    text = rng.choice(CLASS_SURFACES[lang][code])
     is_code = text.replace(" ", "").isascii() and text.upper() == text and len(text) <= 4
     return Surface(text, "class:code" if is_code else "class:word")
 

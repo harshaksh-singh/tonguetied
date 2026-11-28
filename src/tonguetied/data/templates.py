@@ -413,6 +413,11 @@ SLOT_KEYWORDS: dict[str, dict[Lang, tuple[str, ...]]] = {
         "hi-Deva": ("कब", "समय", "प्रस्थान", "घंटे", "तारीख", "कितने दिन", "टाइम", "बजे"),
     },
 }
+SLOT_KEYWORDS["passengers"] = {
+    "en": ("how many", "passengers", "people", "travellers"),
+    "hi-Latn": ("kitne log", "kitne passenger", "passengers", "kitne yatri"),
+    "hi-Deva": ("कितने लोग", "कितने यात्री", "यात्री"),
+}
 CLAUSE_SLOTS = {
     "{class}": "travel_class",
     "{status}": "ticket_status",

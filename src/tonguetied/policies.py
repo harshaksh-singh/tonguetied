@@ -35,6 +35,11 @@ CLARIFY_TEXT: dict[str, dict[Lang, str]] = {
         "hi-Deva": "आपने टिकट का कुल किराया कितना दिया था?",
         "en": "How much total fare did you pay for the ticket?",
     },
+    "passengers": {
+        "hi-Latn": "Ticket mein kitne log hain?",
+        "hi-Deva": "टिकट में कितने यात्री हैं?",
+        "en": "How many passengers are on the ticket?",
+    },
     "hours_before_departure": {
         "hi-Latn": "Aapki train kab hai, abhi se kitne ghante baad?",
         "hi-Deva": "आपकी ट्रेन कब है, अभी से कितने घंटे बाद?",

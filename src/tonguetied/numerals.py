@@ -473,6 +473,7 @@ RENDER_FORMS = (
     "rs_prefix",
     "k_suffix",
     "digits_with_words",
+    "digits_with_en_words",
     "hi_latn_words",
     "hi_latn_fraction",
     "hi_deva_words",
@@ -597,7 +598,7 @@ def available_forms(n: int) -> list[str]:
     if n >= 1000 and n % 100 == 0:
         forms.append("k_suffix")
     if n >= 1000:
-        forms.append("digits_with_words")
+        forms += ["digits_with_words", "digits_with_en_words"]
     if _hindi_words(n, deva=False) is not None:
         forms += ["hi_latn_words", "hi_deva_words"]
     if _hindi_fraction(n, deva=False) is not None:
@@ -631,6 +632,8 @@ def render_amount(n: int, form: str) -> str:
         # merge "N sau" and the rest into one digit group: 18 lakh 84 hazaar 240
         text = " ".join(parts)
         return re.sub(r"(\d+)00 (\d+)$", lambda m: str(int(m.group(1)) * 100 + int(m.group(2))), text)
+    if form == "digits_with_en_words" and n >= 1000:
+        return render_amount(n, "digits_with_words").replace("hazaar", "thousand")
     if form in {"hi_latn_words", "hi_deva_words"}:
         words = _hindi_words(n, deva=form == "hi_deva_words")
         if words is not None:

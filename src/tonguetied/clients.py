@@ -28,6 +28,12 @@ class ClientError(RuntimeError):
 Client = Callable[[Example], Turn]
 
 
+def rules() -> Client:
+    from tonguetied.rules_agent import respond
+
+    return lambda example: respond(example.messages)
+
+
 def scripted(policy: str) -> Client:
     if policy not in POLICIES:
         raise ValueError(f"unknown policy {policy!r}; one of {', '.join(POLICIES)}")
@@ -155,6 +161,8 @@ def from_spec(spec: str) -> Client:
     kind, _, rest = spec.partition(":")
     if kind == "scripted":
         return scripted(rest)
+    if kind == "rules":
+        return rules()
     if kind == "openai":
         model, _, url = rest.partition("@")
         url, _, key_env = url.partition("#")

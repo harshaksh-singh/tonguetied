@@ -20,8 +20,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
 
-from tonguetied.data.generate import by_split
-
 VERDICTS = {"a": "accept", "u": "unnatural", "w": "wrong_label"}
 
 
@@ -42,7 +40,9 @@ def reviewed_ids(path: Path, verdict: str = "accept") -> set[str]:
 
 def review_loop(path: Path, split: str, stdin: TextIO, stdout: TextIO) -> int:
     reviews = load_reviews(path)
-    todo = [e for e in by_split()[split] if e.id not in reviews]
+    from tonguetied.evaluate import load_split
+
+    todo = [e for e in load_split(split) if e.id not in reviews]
     stdout.write(f"{len(reviews)} reviewed, {len(todo)} to go. a=accept u=unnatural w=wrong label s=skip q=quit\n")
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as fh:
