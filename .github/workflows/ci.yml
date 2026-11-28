@@ -1,0 +1,59 @@
+# Lint, type-check and test; the reward audit's contract; the committed held-out data is current; the release gate
+# on the app's default (rules) agent. Actions are pinned to commit SHAs.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HF_HUB_OFFLINE: "1"   # the chat-template test skips itself without a cached tokenizer
+      COVERAGE_CORE: sysmon
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked --extra clients
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Type-check
+        run: uv run pyright -p .
+      - name: Test (with coverage)
+        run: uv run pytest -q -n auto --cov --cov-report=
+      - name: Coverage report
+        run: |
+          uv run coverage report
+          { echo "## Coverage"; echo; uv run coverage report --format=markdown; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Reward audit (contract)
+        run: uv run tonguetied audit --out "$RUNNER_TEMP/audit"
+      - name: Committed data and results are current
+        run: |
+          uv run tonguetied data
+          uv run tonguetied audit > /dev/null
+          if [ -n "$(git status --porcelain -- data results/audit)" ]; then
+            git status --short -- data results/audit
+            echo "::error::run 'uv run tonguetied data' and 'uv run tonguetied audit' and commit the result"
+            exit 1
+          fi
+      - name: Release gate (rules agent, test split)
+        run: |
+          uv run python scripts/release_gate.py --model "rules:" --split test --min-strict 0.65 --max-lang-gap 0.10

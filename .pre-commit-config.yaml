@@ -1,0 +1,16 @@
+# pre-commit install   (then every commit runs these)
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: cleanroom
+        name: cleanroom (private denylist, skipped when absent)
+        entry: bash scripts/cleanroom.sh
+        language: system
+        pass_filenames: false
+        always_run: true
