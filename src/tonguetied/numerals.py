@@ -390,7 +390,14 @@ def find_amounts(text: str, *, anchored_only: bool = True) -> list[Amount]:
         run = []
 
     prev: _Tok | None = None
+    last_end = 0
     for i, tok in enumerate(toks):
+        gap = text[last_end : tok.start] if i else ""
+        last_end = tok.end
+        if run and gap.strip():  # punctuation between two tokens ends an amount: "23 hazaar, 3 ghante"
+            close(False)
+            currency_before = False
+            prev = None
         if tok.kind in _NUMERIC_KINDS:
             if run and _starts_new_amount(prev, tok):
                 close(False)
@@ -553,6 +560,8 @@ def _hindi_fraction(n: int, deva: bool) -> str | None:
             continue
         quarters = n * 4 // size  # n in quarter units
         whole, frac = divmod(quarters, 4)
+        if unit == "sau" and whole >= 9:  # "saadhe teen sau" is natural, "paune unchaas sau" is not
+            continue
         unit_word = _DEVA_UNIT[unit] if deva else unit
         if quarters == 6:
             return f"{words['dedh']} {unit_word}"

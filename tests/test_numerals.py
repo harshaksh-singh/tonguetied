@@ -82,6 +82,11 @@ def test_spans_point_at_the_amount() -> None:
     assert pct.value == 25
 
 
+def test_punctuation_ends_an_amount() -> None:
+    assert [a.value for a in find_amounts("saadhe teyees hazaar, 3 ghante baad")] == [Decimal(23_500), Decimal(3)]
+    assert [a.value for a in find_amounts("₹4,500. 2 log")] == [Decimal(4500), Decimal(2)]
+
+
 def test_two_adjacent_numbers_stay_separate() -> None:
     assert [a.value for a in find_amounts("1500 2000")] == [Decimal(1500), Decimal(2000)]
     assert parse_amount("1500 2000") is None
