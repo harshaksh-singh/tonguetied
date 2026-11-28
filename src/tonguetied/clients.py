@@ -150,7 +150,8 @@ def anthropic_messages(model: str, effort: str | None = None) -> Client:
 
 
 def from_spec(spec: str) -> Client:
-    """`scripted:oracle`, `openai:<model>@<base_url>[#API_KEY_ENV]`, or `anthropic:<model>[:<effort>]`."""
+    """`scripted:oracle`, `openai:<model>@<base_url>[#API_KEY_ENV]`, `anthropic:<model>[:<effort>]` or
+    `hf:<model id or path>`."""
     kind, _, rest = spec.partition(":")
     if kind == "scripted":
         return scripted(rest)
@@ -161,4 +162,8 @@ def from_spec(spec: str) -> Client:
     if kind == "anthropic":
         model, _, effort = rest.partition(":")
         return anthropic_messages(model, effort or None)
+    if kind == "hf":
+        from tonguetied.train.local_hf import hf_local  # needs torch: kept out of the type-checked modules
+
+        return hf_local(rest)
     raise ValueError(f"unknown client spec {spec!r}")
