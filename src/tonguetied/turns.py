@@ -19,6 +19,7 @@ class ToolCall(BaseModel):
 class Turn(BaseModel):
     content: str = ""
     tool_calls: list[ToolCall] = Field(default_factory=list)
+    usage: dict[str, int] = Field(default_factory=dict)  # token counts, when the provider reports them
 
 
 def _parse_args(raw: Any) -> tuple[dict[str, Any] | None, str]:

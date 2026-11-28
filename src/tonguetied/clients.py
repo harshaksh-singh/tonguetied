@@ -26,6 +26,7 @@ class ClientError(RuntimeError):
 
 
 Client = Callable[[Example], Turn]
+ChatModel = Callable[[list[dict[str, Any]]], Turn]  # a conversation in, the next turn out (the served agent)
 
 
 def rules() -> Client:
@@ -40,17 +41,17 @@ def scripted(policy: str) -> Client:
     return POLICIES[policy]
 
 
-def openai_compatible(model: str, base_url: str, api_key_env: str | None = None, timeout: float = 60.0) -> Client:
+def openai_chat(model: str, base_url: str, api_key_env: str | None = None, timeout: float = 60.0) -> ChatModel:
     import httpx
 
     key = os.environ.get(api_key_env, "") if api_key_env else ""
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     http = httpx.Client(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout)
 
-    def ask(example: Example) -> Turn:
+    def ask(messages: list[dict[str, Any]]) -> Turn:
         body = {
             "model": model,
-            "messages": example.messages,
+            "messages": messages,
             "tools": TOOLS,
             "tool_choice": "auto",
             "temperature": 0,
@@ -69,7 +70,14 @@ def openai_compatible(model: str, base_url: str, api_key_env: str | None = None,
                 continue
             if resp.status_code >= 400:
                 raise ClientError(f"HTTP {resp.status_code}: {resp.text[:200]}")
-            return from_openai_message(resp.json()["choices"][0]["message"])
+            data = resp.json()
+            turn = from_openai_message(data["choices"][0]["message"])
+            usage = data.get("usage") or {}
+            turn.usage = {
+                "input_tokens": int(usage.get("prompt_tokens", 0)),
+                "output_tokens": int(usage.get("completion_tokens", 0)),
+            }
+            return turn
         raise ClientError("unreachable")  # pragma: no cover
 
     return ask
@@ -119,7 +127,7 @@ ANTHROPIC_TOOLS = [
 ]
 
 
-def anthropic_messages(model: str, effort: str | None = None) -> Client:
+def anthropic_chat(model: str, effort: str | None = None) -> ChatModel:
     try:
         import anthropic
     except ImportError as exc:  # pragma: no cover
@@ -127,8 +135,8 @@ def anthropic_messages(model: str, effort: str | None = None) -> Client:
 
     client = anthropic.Anthropic()
 
-    def ask(example: Example) -> Turn:
-        system, messages = to_anthropic(example.messages)
+    def ask(conversation: list[dict[str, Any]]) -> Turn:
+        system, messages = to_anthropic(conversation)
         kwargs: dict[str, Any] = {}
         if effort:
             kwargs["output_config"] = {"effort": effort}
@@ -150,9 +158,28 @@ def anthropic_messages(model: str, effort: str | None = None) -> Client:
             raise ClientError(f"HTTP {exc.status_code}: {exc.message}") from exc
         if response.stop_reason == "refusal":
             raise ClientError("refusal")
-        return from_anthropic_content([b.model_dump() for b in response.content])
+        turn = from_anthropic_content([b.model_dump() for b in response.content])
+        turn.usage = {"input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens}
+        return turn
 
     return ask
+
+
+def chat_from_spec(spec: str) -> ChatModel:
+    """A served chat model: `rules:`, `openai:<model>@<base_url>[#KEY_ENV]` or `anthropic:<model>[:<effort>]`."""
+    kind, _, rest = spec.partition(":")
+    if kind == "rules":
+        from tonguetied.rules_agent import respond
+
+        return respond
+    if kind == "openai":
+        model, _, url = rest.partition("@")
+        url, _, key_env = url.partition("#")
+        return openai_chat(model, url or "http://127.0.0.1:8000/v1", key_env or None)
+    if kind == "anthropic":
+        model, _, effort = rest.partition(":")
+        return anthropic_chat(model, effort or None)
+    raise ValueError(f"unknown chat model spec {spec!r}")
 
 
 def from_spec(spec: str) -> Client:
@@ -163,13 +190,9 @@ def from_spec(spec: str) -> Client:
         return scripted(rest)
     if kind == "rules":
         return rules()
-    if kind == "openai":
-        model, _, url = rest.partition("@")
-        url, _, key_env = url.partition("#")
-        return openai_compatible(model, url or "http://127.0.0.1:8000/v1", key_env or None)
-    if kind == "anthropic":
-        model, _, effort = rest.partition(":")
-        return anthropic_messages(model, effort or None)
+    if kind in ("openai", "anthropic"):
+        chat = chat_from_spec(spec)
+        return lambda example: chat(example.messages)
     if kind == "hf":
         from tonguetied.train.local_hf import hf_local  # needs torch: kept out of the type-checked modules
 
