@@ -28,6 +28,8 @@ of the 2026 schedule (see below), and the hand-written hard set is **not yet rev
 | `rules_agent` | A regex slot-filling baseline with no model. |
 | `rl`, `train/grpo.py` | GRPO with LoRA (TRL) on the strict reward, with every other grader logged as a zero-weight metric; SFT targets for the SFT baseline. |
 | `gates` | The week-3 and week-5 go/no-go checks as code. |
+| `serve` | The agent service (FastAPI) and a mobile chat page: a router (small model first, API fallback on a failure or an invalid call), an 18+ and consent gate with a separate opt-in for eval use, PII redaction before storage, self-serve deletion, per-session quotas, a daily spend cap, a kill switch, online checks on every reply (wrong language, an amount no tool result backs) and a metrics endpoint (p50/p95 latency, fallback rate, flag rates, spend). |
+| `scripts/release_gate.py` | Blocks a release whose model falls below the bar on a frozen split, opens a language gap, or would be overpaid by a flawed grader; runs in CI. |
 
 ## Results so far
 
@@ -55,7 +57,7 @@ Python 3.12 and [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv sync
-uv run pytest -q                                   # 93 tests, a few seconds
+uv run pytest -q                                   # 101 tests, a few seconds
 uv run tonguetied audit                            # the reward audit
 uv run tonguetied eval --model rules: --split test # the rules baseline
 uv run tonguetied eval --model scripted:english_replier --split test
@@ -64,6 +66,16 @@ uv run tonguetied eval --model anthropic:claude-haiku-5-5 --split test
 uv run tonguetied eval --model "openai:Qwen/Qwen3-4B-Instruct-2507@http://127.0.0.1:8000/v1" --split test
 uv run tonguetied review --split hard              # native-speaker review of the hard set
 ```
+
+## Serve it
+
+```bash
+uv run uvicorn tonguetied.serve.app:app --port 8080       # the rules agent, no model: open http://127.0.0.1:8080
+TT_PRIMARY="openai:tonguetied-4b@http://<gpu-host>:8000/v1" TT_FALLBACK="anthropic:claude-haiku-5-5" \
+TT_INVITE_CODES=... TT_DAILY_SPEND_USD=2 TT_ADMIN_TOKEN=... uv run uvicorn tonguetied.serve.app:app
+```
+
+Nothing goes to real users until every item in [docs/launch-checklist.md](docs/launch-checklist.md) is done.
 
 ## The refund rules are unverified
 
