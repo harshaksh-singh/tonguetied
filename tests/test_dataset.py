@@ -58,6 +58,7 @@ def exp_args(e):
 def test_the_user_states_the_fare_the_reference_call_uses() -> None:
     for e in EXAMPLES:
         if e.kind == "call" and e.expected.tool == "calculate_refund":
+            assert e.expected.args is not None
             assert Decimal(e.expected.args["total_fare"]) in amounts_in(e.user_text), (e.id, e.user_text)
 
 

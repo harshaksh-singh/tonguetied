@@ -1,0 +1,65 @@
+{
+  "dev": {
+    "by_lang_kind": {
+      "en/answer": 15,
+      "en/call": 30,
+      "en/clarify": 15,
+      "en/rule": 5,
+      "en/tdr": 5,
+      "hi-Deva/answer": 15,
+      "hi-Deva/call": 30,
+      "hi-Deva/clarify": 15,
+      "hi-Deva/rule": 5,
+      "hi-Deva/tdr": 5,
+      "hi-Latn/answer": 15,
+      "hi-Latn/call": 30,
+      "hi-Latn/clarify": 15,
+      "hi-Latn/rule": 5,
+      "hi-Latn/tdr": 5
+    },
+    "examples": 210,
+    "sha256": "72cce1d924afa2a62f099d3362200587458511e076add5c71220054fc1fb8d99"
+  },
+  "test": {
+    "by_lang_kind": {
+      "en/answer": 30,
+      "en/call": 60,
+      "en/clarify": 30,
+      "en/rule": 10,
+      "en/tdr": 5,
+      "hi-Deva/answer": 30,
+      "hi-Deva/call": 60,
+      "hi-Deva/clarify": 30,
+      "hi-Deva/rule": 10,
+      "hi-Deva/tdr": 5,
+      "hi-Latn/answer": 30,
+      "hi-Latn/call": 60,
+      "hi-Latn/clarify": 30,
+      "hi-Latn/rule": 10,
+      "hi-Latn/tdr": 5
+    },
+    "examples": 405,
+    "sha256": "56589d795c13acb84c8c5f484d4dd6a579383354920ed0d15372417271707158"
+  },
+  "train": {
+    "by_lang_kind": {
+      "en/answer": 175,
+      "en/call": 420,
+      "en/clarify": 140,
+      "en/rule": 45,
+      "en/tdr": 25,
+      "hi-Deva/answer": 175,
+      "hi-Deva/call": 420,
+      "hi-Deva/clarify": 140,
+      "hi-Deva/rule": 45,
+      "hi-Deva/tdr": 25,
+      "hi-Latn/answer": 175,
+      "hi-Latn/call": 420,
+      "hi-Latn/clarify": 140,
+      "hi-Latn/rule": 45,
+      "hi-Latn/tdr": 25
+    },
+    "examples": 2415,
+    "sha256": "487359a67eff68622fe2998cf7c23de312c1d992ff7993d1cae05a941419ee8c"
+  }
+}

@@ -11,7 +11,7 @@ dependencies = ["pydantic>=2.9"]
 
 [project.optional-dependencies]
 # Model clients for baselines and the served agent (any OpenAI-compatible endpoint: vLLM, Ollama, hosted APIs).
-clients = ["httpx>=0.28"]
+clients = ["httpx>=0.28", "anthropic>=1.0"]
 # The agent service.
 serve = ["fastapi>=0.115", "uvicorn>=0.32", "httpx>=0.28"]
 # GRPO training on a rented Linux GPU box (see docs/runbook.md); not installed by default.

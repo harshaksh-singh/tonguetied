@@ -142,7 +142,7 @@ def _refund_examples(template: RefundTemplate) -> Iterator[Example]:
             eid = f"{template.id}-{kind}-{i:03d}"
             rng = _rng(eid)
             ticket = _ticket(rng, template.lang)
-            base = {"id": eid, "split": template.split, "lang": template.lang, "template": template.id}
+            base: dict[str, Any] = {"id": eid, "split": template.split, "lang": template.lang, "template": template.id}
             if kind == "clarify":
                 drop = rng.choice(list(CLAUSE_SLOTS))
                 user = _fill(template, ticket, rng, drop=drop)
