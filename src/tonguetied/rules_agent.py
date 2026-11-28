@@ -3,8 +3,10 @@
 It answers the reviewer's first question ("would a parser do?") with a number, and it is the app's model-free mode
 for local demos. It reads the last user message only, finds the class, status, quota, passengers, time and fare,
 then calls calculate_refund, asks for the first missing detail, or routes a policy question to explain_rule /
-check_tdr_eligibility. After a tool result it states the refund. Its known blind spots are the point of comparison:
-no paraphrase understanding beyond its keyword lists, and the largest remaining amount is taken as the fare.
+check_tdr_eligibility. It replies in the language of the last user message that shows one, so a bare "3AC" answer
+after a Hinglish turn still gets Hinglish. After a tool result it states the refund. Its known blind spots are the
+point of comparison: no paraphrase understanding beyond its keyword lists, and the largest remaining amount is
+taken as the fare.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from tonguetied.data.surfaces import CLASS_SURFACES
-from tonguetied.language import Lang, detect
+from tonguetied.language import Lang, conversation_lang
 from tonguetied.numerals import find_amounts, parse_amount
 from tonguetied.policies import CLARIFY_TEXT, answer_text
 from tonguetied.turns import ToolCall, Turn
@@ -147,7 +149,8 @@ def _policy_question(text: str, slots: dict[str, Any]) -> ToolCall | None:
 def respond(messages: list[dict[str, Any]]) -> Turn:
     last = messages[-1]
     user_text = next(m["content"] for m in reversed(messages) if m["role"] == "user")
-    lang: Lang = detect(user_text)
+    # a bare clarify answer ("3AC", "4500") keeps the language of the last user message that has one
+    lang: Lang = conversation_lang(messages)
     if last["role"] == "tool":
         result = json.loads(last["content"])
         if "refund" in result:

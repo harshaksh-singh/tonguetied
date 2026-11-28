@@ -2,123 +2,648 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-pgfeITkKRbW8fmpIXbIafUA0tVcKuJMO/+1Buu2phfs='; style-src 'sha256-oBurGXlu1OEwRpPEVDtPTJgUQYYv9T5NfIPNA44AQds='; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
 <title>TongueTied refund helper</title>
 <style>
-  :root { --bg: #f7f7f5; --fg: #1d1d1b; --muted: #66665f; --card: #ffffff; --line: #e2e2dc; --accent: #0b6e4f; --warn: #8a4b00; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #151513; --fg: #ececea; --muted: #a3a39b; --card: #1f1f1c; --line: #33332f; --accent: #4fbf94; --warn: #e3a35b; }
+  :root {
+    --bg: #f7f7f5; --fg: #1d1d1b; --muted: #5c5c55; --card: #ffffff; --line: #d9d9d2;
+    --accent: #0b6e4f; --on-accent: #ffffff; --warn: #8a4b00; --warn-bg: #fff6e8;
+    --danger: #b3261e; --on-danger: #ffffff; --focus: #1a5fb4;
   }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151513; --fg: #ececea; --muted: #b0b0a8; --card: #1f1f1c; --line: #3a3a35;
+      --accent: #4fbf94; --on-accent: #0b1f17; --warn: #f0b46e; --warn-bg: #2a2117;
+      --danger: #f2b8b5; --on-danger: #3b0a08; --focus: #8ab4f8;
+    }
+  }
+  [hidden] { display: none !important; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 system-ui, -apple-system, "Noto Sans", "Noto Sans Devanagari", sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 16px; min-height: 100vh; display: flex; flex-direction: column; gap: 12px; }
-  h1 { font-size: 1.2rem; margin: 4px 0 0; }
-  .banner { font-size: .85rem; color: var(--warn); border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 12px; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Nirmala UI",
+      "Kohinoor Devanagari", "Devanagari Sangam MN", Mangal, sans-serif;
+  }
+  [lang="hi-Deva"], [lang="hi"] { line-height: 1.75; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  header { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  h1 { font-size: 1.2rem; margin: 0; }
+  h1 small { font-weight: 400; color: var(--muted); font-size: .9rem; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  h2:focus { outline: none; }
+  .banner {
+    margin: 0; font-size: .875rem; color: var(--warn); background: var(--warn-bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
+  }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-  .card ul { padding-left: 18px; margin: 8px 0; color: var(--muted); font-size: .9rem; }
-  label { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; font-size: .95rem; }
-  input[type=text] { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; }
-  button { border: 0; border-radius: 10px; padding: 10px 16px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
-  button.quiet { background: transparent; color: var(--muted); border: 1px solid var(--line); }
-  button:disabled { opacity: .5; cursor: default; }
-  #log { flex: 1; display: flex; flex-direction: column; gap: 8px; }
-  .msg { max-width: 85%; padding: 10px 12px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
-  .user { align-self: flex-end; background: var(--accent); color: #fff; }
-  .bot { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
-  .meta { font-size: .75rem; color: var(--muted); margin-top: 4px; }
-  form.send { display: flex; gap: 8px; position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }
-  .err { color: var(--warn); font-size: .9rem; }
-  .hidden { display: none; }
+  .lead { margin: 0 0 8px; font-weight: 600; }
+  #notice-list { padding-left: 20px; margin: 8px 0; color: var(--muted); font-size: .9rem; }
+  #notice-list li + li { margin-top: 4px; }
+  .meta { font-size: .75rem; color: var(--muted); margin: 4px 0 0; }
+  .note { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--bg); }
+  .note:empty { display: none; }
+  fieldset { border: 0; padding: 0; margin: 12px 0 0; }
+  legend { padding: 0; font-weight: 600; font-size: .95rem; }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: .95rem; cursor: pointer; }
+  .check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+  .field { display: block; margin: 12px 0 4px; font-size: .95rem; }
+  .muted { color: var(--muted); }
+  input[type=text], textarea {
+    width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--fg); font: inherit;
+  }
+  textarea { resize: none; field-sizing: content; max-height: 9em; }
+  button {
+    min-height: 44px; border: 0; border-radius: 10px; padding: 10px 16px; background: var(--accent);
+    color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button.quiet { background: transparent; color: var(--fg); border: 1px solid var(--line); font-weight: 400; }
+  button.danger { background: var(--danger); color: var(--on-danger); }
+  button:disabled { opacity: .55; cursor: default; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .err { color: var(--warn); font-size: .9rem; margin: 8px 0 0; }
+  .err:empty { display: none; }
+  .alert {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    margin: 8px 0; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 10px;
+    background: var(--warn-bg); color: var(--warn); font-size: .9rem;
+  }
+  .alert:focus { outline: none; }
+  .alert p { margin: 0; flex: 1 1 200px; }
+  .alert button { min-height: 36px; padding: 6px 12px; }
+  #log { display: flex; flex-direction: column; gap: 8px; min-height: 40vh; padding: 4px 0; }
+  .msg {
+    max-width: 85%; padding: 10px 12px; border-radius: 12px; overflow-wrap: anywhere;
+  }
+  .msg .body { margin: 0; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
+  .msg.user .meta { color: inherit; opacity: .85; }
+  .msg.user.failed { background: transparent; color: var(--fg); border: 1px dashed var(--warn); }
+  .msg.user.failed .meta { color: var(--warn); opacity: 1; }
+  .msg.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
+  .msg.sys { align-self: center; max-width: 100%; font-size: .8rem; color: var(--muted); padding: 2px 8px; }
+  .typing { align-self: flex-start; display: flex; gap: 4px; padding: 12px; margin: 0; }
+  .typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite ease-in-out; }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .status { min-height: 1.2em; margin: 0; font-size: .85rem; color: var(--muted); }
+  .composer {
+    position: sticky; bottom: 0; background: var(--bg); padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+  }
+  .composer form { display: flex; gap: 8px; align-items: flex-end; }
+  .composer button { flex: none; }
+  .hint { margin: 4px 0 0; font-size: .75rem; color: var(--muted); }
+  .manage { margin-top: 16px; }
+  .confirm { margin-top: 8px; padding: 12px; border: 1px solid var(--danger); border-radius: 10px; background: var(--card); }
+  .confirm p { margin: 0; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    .typing span { opacity: .6; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>TongueTied · train refund helper</h1>
-  <div class="banner">Unofficial. Not affiliated with Indian Railways or IRCTC. Figures are estimates: check the official refund before relying on them.</div>
+<div class="wrap">
+  <header>
+    <h1>TongueTied <small>train refund helper</small></h1>
+    <p id="banner" class="banner" role="note"><strong>Unofficial, not IRCTC.</strong> Not affiliated with Indian Railways
+      or IRCTC. Figures are estimates: check the official refund before relying on them.<span id="rules-note" hidden>
+      The refund rules used here are not yet verified.</span></p>
+  </header>
 
-  <section id="consent" class="card">
-    <p><strong>Ask about a ticket refund in Hinglish, हिन्दी or English.</strong></p>
-    <ul id="notice"></ul>
-    <label><input type="checkbox" id="age"> I am 18 or older.</label>
-    <label><input type="checkbox" id="agree"> I have read the notice above and agree.</label>
-    <label><input type="checkbox" id="evalopt"> Optional: my redacted conversations may be used to test and improve the model.</label>
-    <input type="text" id="invite" placeholder="Invite code (if you have one)" maxlength="64">
-    <p><button id="start">Start</button> <span id="consent-err" class="err"></span></p>
-  </section>
+  <main>
+    <section id="consent" class="card" aria-labelledby="consent-title">
+      <h2 id="consent-title" tabindex="-1">Before you start</h2>
+      <p id="consent-status" class="note" role="status"></p>
+      <p class="lead">Ask about a ticket refund in Hinglish, हिन्दी or English.</p>
+      <div id="notice" aria-live="polite" aria-busy="true">
+        <p id="notice-summary">Loading the notice…</p>
+        <ul id="notice-list"></ul>
+        <p id="notice-version" class="meta"></p>
+      </div>
+      <div id="notice-err" class="alert" role="alert" tabindex="-1" hidden>
+        <p id="notice-err-text"></p>
+        <button id="notice-retry" type="button" class="quiet">Try again</button>
+      </div>
+      <form id="consent-form" novalidate>
+        <fieldset>
+          <legend>To use TongueTied</legend>
+          <label class="check"><input type="checkbox" id="age"> <span>I am 18 or older.</span></label>
+          <label class="check"><input type="checkbox" id="agree"> <span>I have read the notice above and agree to it.</span></label>
+          <label class="check"><input type="checkbox" id="evalopt"> <span>Optional: my redacted conversations may be used to
+            evaluate and improve the model.</span></label>
+        </fieldset>
+        <label for="invite" class="field">Invite code <span class="muted">(if you have one)</span></label>
+        <input type="text" id="invite" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="actions">
+          <button id="start" type="submit" disabled>Start</button>
+        </div>
+        <p id="consent-err" class="err" role="alert"></p>
+      </form>
+    </section>
 
-  <section id="chat" class="hidden">
-    <div id="log" aria-live="polite"></div>
-    <form class="send" id="send">
-      <input type="text" id="text" maxlength="1000" placeholder="e.g. Mera 3AC ka ticket confirm hai, 2 log, ₹4,500, train 30 ghante baad" autocomplete="off">
-      <button id="go">Send</button>
-    </form>
-    <p><button class="quiet" id="delete">Delete my data</button> <span id="chat-err" class="err"></span></p>
-  </section>
-</main>
+    <section id="chat" aria-label="Chat" hidden>
+      <div id="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation"></div>
+      <div id="typing" class="typing" aria-hidden="true" hidden><span></span><span></span><span></span></div>
+      <p id="chat-status" class="status" role="status"></p>
+      <div id="chat-err" class="alert" role="alert" tabindex="-1" hidden>
+        <p id="chat-err-text"></p>
+        <button id="retry" type="button" class="quiet" hidden>Try again</button>
+      </div>
+      <div class="composer">
+        <form id="send">
+          <label for="text" class="sr-only">Your message</label>
+          <textarea id="text" rows="2" maxlength="1000" enterkeyhint="send" autocomplete="off" aria-describedby="text-hint"
+            placeholder="e.g. 3AC confirm ticket, 2 log, ₹4,500, train 30 ghante baad"></textarea>
+          <button id="go" type="submit">Send</button>
+        </form>
+        <p id="text-hint" class="hint">Enter sends, Shift+Enter adds a line. Never share a PNR, payment details or an ID
+          number.</p>
+      </div>
+    </section>
+
+    <div id="manage" class="manage" hidden>
+      <button id="delete" type="button" class="quiet" aria-expanded="false" aria-controls="delete-confirm">Delete my data</button>
+      <div id="delete-confirm" class="confirm" role="group" aria-labelledby="delete-q" hidden>
+        <p id="delete-q">Delete this session and every message stored from it? This cannot be undone.</p>
+        <div class="actions">
+          <button id="delete-yes" type="button" class="danger">Yes, delete</button>
+          <button id="delete-no" type="button" class="quiet">Cancel</button>
+        </div>
+        <p id="delete-err" class="err" role="alert"></p>
+      </div>
+    </div>
+  </main>
+  <noscript><p class="err">This page needs JavaScript to talk to the service.</p></noscript>
+</div>
 <script>
-const $ = (id) => document.getElementById(id);
-let session = null;
-try { session = JSON.parse(sessionStorage.getItem("tt-session") || "null"); } catch { session = null; }
+"use strict";
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KEY = "tt-session";
+  const LANGS = ["en", "hi-Deva", "hi-Latn"];
+  const SLOW_MS = 6000;
+  const REPLY_TIMEOUT_MS = 60000;
+  const TIMEOUT_MS = 15000;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const PLACEHOLDER = $("text").placeholder;
 
-async function api(path, opts = {}) {
-  const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
-  if (session) headers.Authorization = "Bearer " + session.token;
-  const res = await fetch(path, { ...opts, headers });
-  if (res.status === 204) return null;
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || ("HTTP " + res.status));
-  return body;
-}
+  let notice = null;
+  let busy = false;
+  let blocked = false;
+  let retryAction = null;
+  let session = loadSession();
 
-function add(role, text, meta) {
-  const div = document.createElement("div");
-  div.className = "msg " + (role === "user" ? "user" : "bot");
-  div.textContent = text;
-  if (meta) { const m = document.createElement("div"); m.className = "meta"; m.textContent = meta; div.appendChild(m); }
-  $("log").appendChild(div);
-  div.scrollIntoView({ block: "end" });
-}
+  // sessionStorage can throw (private modes, blocked storage); the page then keeps the session in memory only.
+  function loadSession() {
+    let raw = null;
+    try { raw = sessionStorage.getItem(KEY); } catch { return null; }
+    let s = null;
+    try { s = JSON.parse(raw || "null"); } catch { return null; }
+    return s && typeof s.session_id === "string" && typeof s.token === "string" ? s : null;
+  }
+  function saveSession(s) {
+    session = s;
+    try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch { /* memory only */ }
+  }
+  function clearSession() {
+    session = null;
+    try { sessionStorage.removeItem(KEY); } catch { /* nothing stored */ }
+  }
 
-function showChat() { $("consent").classList.add("hidden"); $("chat").classList.remove("hidden"); $("text").focus(); }
+  class ApiError extends Error {
+    constructor(status, message, kind) { super(message); this.status = status; this.kind = kind; }
+  }
 
-api("/v1/notice").then((n) => {
-  for (const line of [n.summary, ...n.data]) { const li = document.createElement("li"); li.textContent = line; $("notice").appendChild(li); }
-}).catch(() => {});
-if (session) showChat();
+  async function api(path, { method = "GET", body, auth = false, timeout = TIMEOUT_MS } = {}) {
+    const headers = { Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (auth && session) headers.Authorization = "Bearer " + session.token;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeout);
+    try {
+      let res;
+      try {
+        res = await fetch(path, {
+          method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+          signal: ctl.signal, cache: "no-store", credentials: "same-origin",
+        });
+      } catch (e) {
+        throw new ApiError(0, "", e && e.name === "AbortError" ? "timeout" : "network");
+      }
+      if (res.status === 204) return null;
+      let data = null;
+      try { data = await res.json(); } catch (e) {
+        if (e && e.name === "AbortError") throw new ApiError(0, "", "timeout");
+        data = null;
+      }
+      if (!res.ok) throw new ApiError(res.status, data && typeof data.error === "string" ? data.error : "", "http");
+      if (data === null || typeof data !== "object") throw new ApiError(res.status, "", "unreadable");
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
-$("start").onclick = async () => {
-  $("consent-err").textContent = "";
-  try {
-    session = await api("/v1/sessions", { method: "POST", body: JSON.stringify({
-      age_confirmed: $("age").checked, consent: $("agree").checked, eval_opt_in: $("evalopt").checked,
-      invite_code: $("invite").value || null }) });
-    try { sessionStorage.setItem("tt-session", JSON.stringify(session)); } catch {}
-    showChat();
-  } catch (e) { $("consent-err").textContent = e.message; }
-};
+  function sentence(s) {
+    const t = s.trim().replace(/[.;\s]+$/, "");
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) + "." : "";
+  }
 
-$("send").onsubmit = async (ev) => {
-  ev.preventDefault();
-  const text = $("text").value.trim();
-  if (!text) return;
-  $("text").value = ""; $("go").disabled = true; $("chat-err").textContent = "";
-  add("user", text);
-  try {
-    const r = await api(`/v1/sessions/${session.session_id}/messages`, { method: "POST", body: JSON.stringify({ text }) });
-    const tools = r.tool_calls.map((c) => c.name).join(", ");
-    add("bot", r.reply, `${r.unofficial_estimate ? "unofficial estimate · " : ""}${tools ? "used " + tools + " · " : ""}${r.latency_ms} ms`);
-  } catch (e) { $("chat-err").textContent = e.message; }
-  $("go").disabled = false; $("text").focus();
-};
+  // Every error the API can return, mapped to what the person should see and whether retrying can help.
+  function explain(err, where) {
+    if (err.kind === "timeout") {
+      return where === "message"
+        ? { text: "No reply after a minute. The service may still have received your message; you can try again.", retry: true }
+        : { text: "The service took too long to answer. Please try again.", retry: true };
+    }
+    if (err.kind === "network") {
+      return navigator.onLine === false
+        ? { text: "You seem to be offline. Reconnect, then try again.", retry: true }
+        : { text: "Could not reach TongueTied. Check your connection and try again.", retry: true };
+    }
+    if (err.kind === "unreadable") return { text: "The service sent a reply this page could not read. Please try again.", retry: true };
+    switch (err.status) {
+      case 400:
+        return { text: "Please confirm you are 18 or older and agree to the notice.", retry: false };
+      case 401:
+        return { text: "Your session has ended or is no longer valid. Agree to the notice again to start a new one.", retry: false, expired: true };
+      case 403:
+        return { text: "An invite code is needed. Enter the code you were given, then press Start.", retry: false, invite: true };
+      case 409:
+        return { text: "The notice has changed since you agreed. Please read it and agree again to continue.", retry: false, notice: true };
+      case 422:
+        return where === "message"
+          ? { text: "That message could not be sent. Keep it between 1 and 1000 characters.", retry: false }
+          : { text: "Something in the form was not accepted. Check it and try again.", retry: false };
+      case 404:
+        return { text: "The service did not recognise that request. Reload the page and try again.", retry: false };
+      case 413:
+        return { text: "That was too long to send. Keep messages under 1000 characters.", retry: false };
+      case 429:
+        return { text: (sentence(err.message) || "You have reached today's message limit.") + " Please come back tomorrow.", retry: false, quota: true };
+      case 500:
+        return { text: "Something went wrong on the server. Please try again.", retry: true };
+      case 503: {
+        // Kill switch, spend cap or model outage; only the spend cap says to wait until tomorrow.
+        const why = sentence(err.message) || "The service is unavailable right now.";
+        const later = /tomorrow/i.test(why);
+        return { text: /\btry\b/i.test(why) ? why : why + " Please try again in a little while.", retry: !later };
+      }
+      default:
+        return { text: `Something went wrong (HTTP ${err.status}). Please try again.`, retry: err.status >= 500 };
+    }
+  }
 
-$("delete").onclick = async () => {
-  if (!session) return;
-  try {
-    await api(`/v1/sessions/${session.session_id}`, { method: "DELETE" });
-    session = null; try { sessionStorage.removeItem("tt-session"); } catch {}
-    $("log").innerHTML = ""; $("chat").classList.add("hidden"); $("consent").classList.remove("hidden");
-  } catch (e) { $("chat-err").textContent = e.message; }
-};
+  // ---- notice and consent ----
+
+  function renderNotice(n) {
+    $("notice-summary").textContent = n.summary;
+    const items = n.data.map((line) => {
+      const li = document.createElement("li");
+      li.textContent = String(line);
+      return li;
+    });
+    $("notice-list").replaceChildren(...items);
+    const rules = n.rules_version ? ` · refund rules ${n.rules_version}${n.rules_verified || /unverified/i.test(n.rules_version) ? "" : " (not yet verified)"}` : "";
+    $("notice-version").textContent = `Notice version ${n.version}${rules}`;
+    $("rules-note").hidden = n.rules_verified !== false;
+  }
+
+  async function loadNotice() {
+    $("notice-err").hidden = true;
+    $("notice").setAttribute("aria-busy", "true");
+    $("notice-summary").textContent = "Loading the notice…";
+    $("start").disabled = true;
+    try {
+      const n = await api("/v1/notice");
+      if (typeof n.summary !== "string" || !Array.isArray(n.data) || typeof n.version !== "string") {
+        throw new ApiError(200, "", "unreadable");
+      }
+      notice = n;
+      renderNotice(n);
+      $("start").disabled = false;
+      if (session && session.notice_version !== n.version && $("consent").hidden) {
+        showConsent("The notice has changed since you agreed. Please read it and agree again to continue.", false);
+      }
+    } catch (e) {
+      notice = null;
+      $("notice-summary").textContent = "";
+      $("notice-list").replaceChildren();
+      $("notice-version").textContent = "";
+      $("notice-err-text").textContent = "The notice could not be loaded, so you cannot agree to it yet. " + explain(e, "notice").text;
+      $("notice-err").hidden = false;
+    } finally {
+      $("notice").setAttribute("aria-busy", "false");
+    }
+  }
+
+  function consentError(text, field) {
+    $("consent-err").textContent = text;
+    for (const id of ["age", "agree", "invite"]) $(id).removeAttribute("aria-invalid");
+    if (field) {
+      $(field).setAttribute("aria-invalid", "true");
+      $(field).focus();
+    }
+  }
+
+  async function startSession(ev) {
+    ev.preventDefault();
+    if (busy) return;
+    if (!notice) return consentError("The notice has not loaded yet. Load it, read it, then agree.", null);
+    if (!$("age").checked) return consentError("Please confirm you are 18 or older.", "age");
+    if (!$("agree").checked) return consentError("Please confirm you have read and agree to the notice.", "agree");
+    consentError("", null);
+    busy = true;
+    $("start").disabled = true;
+    $("start").textContent = "Starting…";
+    try {
+      // A session still here was made under an earlier notice: delete it with its own token before replacing it.
+      const leftOver = session ? !(await deleteOldSession()) : false;
+      const s = await api("/v1/sessions", {
+        method: "POST",
+        body: {
+          age_confirmed: true,
+          consent: true,
+          eval_opt_in: $("evalopt").checked,
+          invite_code: $("invite").value.trim() || null,
+        },
+      });
+      if (typeof s.session_id !== "string" || typeof s.token !== "string") throw new ApiError(201, "", "unreadable");
+      saveSession({ session_id: s.session_id, token: s.token, notice_version: s.notice_version || notice.version });
+      showChat(true);
+      if (leftOver) {
+        addMessage("sys", "Your earlier session could not be deleted from this page, so its messages may still be stored on the server.", "en");
+      }
+    } catch (e) {
+      const x = explain(e, "start");
+      consentError(x.text, x.invite ? "invite" : null);
+    } finally {
+      busy = false;
+      $("start").disabled = !notice;
+      $("start").textContent = "Start";
+    }
+  }
+
+  // Best effort: true when the old session is gone (deleted now, or already unknown to the server).
+  async function deleteOldSession() {
+    let gone = true;
+    try {
+      await api(`/v1/sessions/${encodeURIComponent(session.session_id)}`, { method: "DELETE", auth: true });
+    } catch (e) {
+      gone = e.status === 401;
+    }
+    clearSession();
+    return gone;
+  }
+
+  // ---- views ----
+
+  function showConsent(note, focus) {
+    $("chat").hidden = true;
+    $("consent").hidden = false;
+    $("log").replaceChildren();
+    hideChatError();
+    setStatus("");
+    blocked = false;
+    setComposer();
+    closeConfirm(false);
+    $("consent-status").textContent = note || "";
+    $("age").checked = false;
+    $("agree").checked = false;
+    consentError("", null);
+    updateManage();
+    if (focus) $("consent-title").focus();
+  }
+
+  function showChat(focus) {
+    $("consent").hidden = true;
+    $("chat").hidden = false;
+    $("consent-status").textContent = "";
+    updateManage();
+    setComposer();
+    if (focus) $("text").focus();
+  }
+
+  function updateManage() {
+    $("manage").hidden = !session;
+  }
+
+  function setStatus(text) {
+    $("chat-status").textContent = text;
+  }
+
+  function setComposer() {
+    $("text").disabled = blocked;
+    $("go").disabled = blocked || busy;
+    $("text").placeholder = blocked ? "Daily limit reached" : PLACEHOLDER;
+  }
+
+  function showChatError(text, retry) {
+    retryAction = retry;
+    $("chat-err-text").textContent = text;
+    $("retry").hidden = !retry;
+    $("chat-err").hidden = false;
+  }
+
+  function hideChatError() {
+    retryAction = null;
+    $("chat-err").hidden = true;
+    $("chat-err-text").textContent = "";
+  }
+
+  // ---- messages ----
+
+  function langOf(text) {
+    return /[ऀ-ॿ]/.test(text) ? "hi-Deva" : "";
+  }
+
+  function scrollToEnd(el) {
+    el.scrollIntoView({ block: "end", behavior: reducedMotion.matches ? "auto" : "smooth" });
+  }
+
+  function setMeta(item, text) {
+    let meta = item.querySelector(".meta");
+    if (!text) { if (meta) meta.remove(); return; }
+    if (!meta) {
+      meta = document.createElement("p");
+      meta.className = "meta";
+      item.append(meta);
+    }
+    meta.textContent = text;
+  }
+
+  function addMessage(role, text, lang) {
+    const item = document.createElement("div");
+    item.className = "msg " + role;
+    if (lang) item.lang = lang;
+    if (role !== "sys") {
+      const who = document.createElement("span");
+      who.className = "sr-only";
+      who.lang = "en";
+      who.textContent = role === "user" ? "You: " : "TongueTied: ";
+      item.append(who);
+    }
+    const body = document.createElement("p");
+    body.className = "body";
+    body.textContent = text;
+    item.append(body);
+    $("log").append(item);
+    scrollToEnd(item);
+    return item;
+  }
+
+  function replyMeta(r) {
+    const parts = [];
+    if (r.unofficial_estimate) parts.push("Unofficial estimate");
+    const tools = Array.isArray(r.tool_calls) ? r.tool_calls.map((c) => c && c.name).filter(Boolean) : [];
+    if (tools.length) parts.push("used " + [...new Set(tools)].join(", "));
+    if (r.fell_back) parts.push("answered by the backup model");
+    if (typeof r.latency_ms === "number") {
+      parts.push(r.latency_ms < 1000 ? r.latency_ms + " ms" : (r.latency_ms / 1000).toFixed(1) + " s");
+    }
+    return parts.join(" · ");
+  }
+
+  async function send(text, bubble) {
+    if (busy || blocked || !session) return;
+    busy = true;
+    setComposer();
+    hideChatError();
+    bubble.classList.remove("failed");
+    setMeta(bubble, "Sending…");
+    $("log").setAttribute("aria-busy", "true");
+    $("typing").hidden = false;
+    scrollToEnd($("typing"));
+    setStatus("Waiting for a reply…");
+    const slow = setTimeout(() => setStatus("Still working. Replies can take up to a minute."), SLOW_MS);
+    try {
+      const r = await api(`/v1/sessions/${encodeURIComponent(session.session_id)}/messages`, {
+        method: "POST", body: { text }, auth: true, timeout: REPLY_TIMEOUT_MS,
+      });
+      if (typeof r.reply !== "string") throw new ApiError(200, "", "unreadable");
+      setMeta(bubble, "");
+      setStatus("");
+      const item = addMessage("bot", r.reply, LANGS.includes(r.lang) ? r.lang : "");
+      setMeta(item, replyMeta(r));
+    } catch (e) {
+      const x = explain(e, "message");
+      setStatus("");
+      if (x.expired) {
+        clearSession();
+        showConsent(x.text, true);
+        return;
+      }
+      if (x.notice) {
+        // The session is kept so agreeing again can delete it; the new notice is loaded to be read first.
+        showConsent(x.text, true);
+        loadNotice();
+        return;
+      }
+      bubble.classList.add("failed");
+      setMeta(bubble, "Not sent");
+      if (x.quota) blocked = true;
+      showChatError(x.text, x.retry ? () => send(text, bubble) : null);
+      if (blocked) $("chat-err").focus();
+    } finally {
+      clearTimeout(slow);
+      busy = false;
+      $("typing").hidden = true;
+      $("log").setAttribute("aria-busy", "false");
+      setComposer();
+    }
+  }
+
+  function submitMessage(ev) {
+    ev.preventDefault();
+    if (busy || blocked || !session) return;
+    const text = $("text").value.trim();
+    if (!text) { $("text").focus(); return; }
+    $("text").value = "";
+    send(text, addMessage("user", text, langOf(text)));
+  }
+
+  function keyToSend(ev) {
+    // isComposing / 229: Enter that confirms an IME candidate (Devanagari keyboards) must not send.
+    if (ev.key !== "Enter" || ev.shiftKey || ev.isComposing || ev.keyCode === 229) return;
+    ev.preventDefault();
+    const form = $("send");
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.dispatchEvent(new Event("submit", { cancelable: true }));
+  }
+
+  // ---- delete my data ----
+
+  function openConfirm() {
+    $("delete-err").textContent = "";
+    $("delete-confirm").hidden = false;
+    $("delete").setAttribute("aria-expanded", "true");
+    $("delete-no").focus();
+  }
+
+  function closeConfirm(focusBack) {
+    if ($("delete-confirm").hidden) return;
+    $("delete-confirm").hidden = true;
+    $("delete").setAttribute("aria-expanded", "false");
+    if (focusBack) $("delete").focus();
+  }
+
+  async function deleteData() {
+    if (!session) return;
+    $("delete-yes").disabled = true;
+    $("delete-no").disabled = true;
+    $("delete-yes").textContent = "Deleting…";
+    $("delete-err").textContent = "";
+    let note = "Your data was deleted. You can start a new session.";
+    try {
+      await api(`/v1/sessions/${encodeURIComponent(session.session_id)}`, { method: "DELETE", auth: true });
+    } catch (e) {
+      if (e.status !== 401) {
+        $("delete-err").textContent = "Your data was not deleted. " + explain(e, "delete").text;
+        return;
+      }
+      note = "This browser can no longer prove it owns that session, so it could not be deleted here. If it was deleted before, nothing is left.";
+    } finally {
+      $("delete-yes").disabled = false;
+      $("delete-no").disabled = false;
+      $("delete-yes").textContent = "Yes, delete";
+    }
+    clearSession();
+    showConsent(note, true);
+  }
+
+  // ---- wiring ----
+
+  $("consent-form").addEventListener("submit", startSession);
+  $("notice-retry").addEventListener("click", loadNotice);
+  $("send").addEventListener("submit", submitMessage);
+  $("text").addEventListener("keydown", keyToSend);
+  $("retry").addEventListener("click", () => { if (retryAction) retryAction(); });
+  $("delete").addEventListener("click", () => ($("delete-confirm").hidden ? openConfirm() : closeConfirm(true)));
+  $("delete-no").addEventListener("click", () => closeConfirm(true));
+  $("delete-yes").addEventListener("click", deleteData);
+  $("delete-confirm").addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeConfirm(true); });
+  window.addEventListener("offline", () => { if (!$("chat").hidden) setStatus("You are offline. Messages will not send until you reconnect."); });
+  window.addEventListener("online", () => { if (!busy) setStatus(""); });
+
+  if (session) {
+    showChat(false);
+    addMessage("sys", "Session resumed. Earlier messages are not shown after a reload.", "en");
+  }
+  updateManage();
+  loadNotice();
+})();
 </script>
 </body>
 </html>

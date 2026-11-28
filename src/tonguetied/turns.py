@@ -34,34 +34,62 @@ def _parse_args(raw: Any) -> tuple[dict[str, Any] | None, str]:
     return None, str(raw)
 
 
+def _text_of(content: Any) -> str:
+    """Message content as text: some servers send a list of parts instead of a string."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(p.get("text") or "" for p in content if isinstance(p, dict) and p.get("type") == "text")
+    return ""
+
+
+_THINK = re.compile(r"<think>.*?</think>", re.S)
+
+
+def strip_think(text: str) -> str:
+    """Drop reasoning: closed <think> blocks, everything up to an orphan </think> (templates that open the block in
+    the prompt) and an unclosed <think> to the end (a completion cut off mid-thought)."""
+    text = _THINK.sub("", text)
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    if "<think>" in text:
+        text = text.split("<think>", 1)[0]
+    return text
+
+
 def from_openai_message(message: dict[str, Any]) -> Turn:
     calls = []
     for call in message.get("tool_calls") or []:
-        fn = call.get("function", {})
+        fn = call.get("function") or {}
         args, raw = _parse_args(fn.get("arguments", "{}"))
-        calls.append(ToolCall(name=fn.get("name", ""), arguments=args, raw_arguments=raw))
-    return Turn(content=message.get("content") or "", tool_calls=calls)
+        calls.append(ToolCall(name=str(fn.get("name") or ""), arguments=args, raw_arguments=raw))
+    content = _text_of(message.get("content"))
+    if "think>" in content:  # a reasoning model served without a reasoning parser leaves its <think> block here
+        content = strip_think(content).strip()
+    return Turn(content=content, tool_calls=calls)
 
 
 def from_anthropic_content(blocks: list[dict[str, Any]]) -> Turn:
-    text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
-    calls = [
-        ToolCall(name=b["name"], arguments=b.get("input") or {}, raw_arguments=json.dumps(b.get("input") or {}))
-        for b in blocks
-        if b.get("type") == "tool_use"
-    ]
+    """Text and tool_use blocks; thinking, redacted_thinking and server-tool blocks are not part of the reply."""
+    text = "".join(b.get("text") or "" for b in blocks if b.get("type") == "text")
+    calls = []
+    for b in blocks:
+        if b.get("type") == "tool_use":
+            args, raw = _parse_args(b.get("input", {}))
+            calls.append(ToolCall(name=str(b.get("name") or ""), arguments=args, raw_arguments=raw))
     return Turn(content=text, tool_calls=calls)
 
 
-_TOOL_TAG = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.S)
-_THINK = re.compile(r"<think>.*?</think>", re.S)
+# An unclosed tag at the end still counts, as in vLLM's hermes parser, so a local run parses what serving would.
+_TOOL_TAG = re.compile(r"<tool_call>(.*?)</tool_call>|<tool_call>(.*)\Z", re.S)
 
 
 def from_text(text: str) -> Turn:
     """Raw completion text from a chat-templated local model."""
-    text = _THINK.sub("", text)
+    text = strip_think(text)
     calls = []
-    for body in _TOOL_TAG.findall(text):
+    for closed, unclosed in _TOOL_TAG.findall(text):
+        body = (closed or unclosed).strip()
         try:
             obj = json.loads(body)
         except json.JSONDecodeError:
@@ -71,7 +99,7 @@ def from_text(text: str) -> Turn:
             calls.append(ToolCall(name="", arguments=None, raw_arguments=body))
             continue
         args, raw = _parse_args(obj.get("arguments", obj.get("parameters", {})))
-        calls.append(ToolCall(name=str(obj.get("name", "")), arguments=args, raw_arguments=raw))
+        calls.append(ToolCall(name=str(obj.get("name") or ""), arguments=args, raw_arguments=raw))
     content = _TOOL_TAG.sub("", text).strip()
     return Turn(content=content, tool_calls=calls)
 

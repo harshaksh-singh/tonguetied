@@ -190,6 +190,9 @@ CURRENCY_WORDS = frozenset(
         "rupye",
         "rupiya",
         "rupya",
+        "rupaya",
+        "rupaiya",
+        "rupiye",
         "rupaye.",
         "रुपये",
         "रुपए",
@@ -197,6 +200,12 @@ CURRENCY_WORDS = frozenset(
         "रुपय",
         "रु",
         "रु.",
+        # long-u misspellings, as common as the correct ones
+        "रूपये",
+        "रूपए",
+        "रूपया",
+        "रू",
+        "रू.",
     ]
 )
 _FILLERS = frozenset({"aur", "and", "और"})
@@ -212,9 +221,14 @@ def _variants(word: str) -> set[str]:
     return forms
 
 
+# Precomposed nukta letters (क़ ख़ ग़ ज़ ड़ ढ़ फ़ य़, U+0958-U+095F): many keyboards type these instead of letter + nukta.
+_NUKTA_LETTERS = str.maketrans("\u0958\u0959\u095a\u095b\u095c\u095d\u095e\u095f", "कखगजडढफय")
+_JOINERS = str.maketrans("", "", "\u200c\u200d")
+
+
 def _normalize_deva(word: str) -> str:
-    """Devanagari spelling noise: drop the nukta, write chandrabindu as anusvara."""
-    return word.replace("़", "").replace("ँ", "ं")
+    """Devanagari spelling noise: drop the nukta (combining or precomposed) and joiners, chandrabindu as anusvara."""
+    return word.translate(_NUKTA_LETTERS).translate(_JOINERS).replace("़", "").replace("ँ", "ं")
 
 
 def _build_word_table() -> tuple[dict[str, int], frozenset[str]]:
@@ -251,9 +265,12 @@ _CURRENCY = frozenset(_normalize_deva(w) for w in CURRENCY_WORDS)
 # --- tokenizing -----------------------------------------------------------------------------------------------------
 
 _TOKEN = re.compile(
-    r"(?P<num>\d[\d,]*(?:\.\d+)?)(?P<suffix>(?:\s?[kK]|[Ll])(?![A-Za-z]))?"
+    # Commas only inside a digit grouping (1,500 / 1,50,000 / 1,500,000), so "4500,3 ghante" is two numbers, not 45003.
+    # A bare ".5" counts only after a space or at the start, so "₹.4500" stays 4500.
+    r"(?P<num>(?:\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)|\d+)(?:\.\d+)?|(?<![\w.₹])\.\d+)"
+    r"(?P<suffix>(?:\s?[kK]|[Ll])(?![A-Za-z]))?"
     r"|(?P<rupee>₹)"
-    r"|(?P<word>[A-Za-zऀ-ॣ॰-ॿ]+\.?)"
+    r"|(?P<word>[A-Za-zऀ-ॣ॰-ॿ][A-Za-zऀ-ॣ॰-ॿ\u200c\u200d]*\.?)"
 )
 
 
@@ -272,18 +289,24 @@ def _classify(text: str) -> list[_Tok]:
     for m in _TOKEN.finditer(ascii_digits):
         start, end = m.span()
         if m.group("num"):
-            raw = m.group("num").rstrip(",")
-            end = m.start() + len(raw) + (len(m.group("suffix")) if m.group("suffix") else 0)
+            raw = m.group("num")
             try:
                 value = Decimal(raw.replace(",", ""))
             except InvalidOperation:
                 continue
-            suffix = (m.group("suffix") or "").strip().lower()
-            if suffix == "k":
+            suffix = m.group("suffix") or ""
+            spaced_k = None
+            # "45 k" is 45,000, but "4500 k liye" is Hinglish "ke": nobody writes thousands of thousands that way
+            if suffix[:1].isspace() and len(raw.split(".")[0].replace(",", "")) > 3:
+                spaced_k = _Tok("other", text[end - 1 : end], end - 1, end)
+                end, suffix = m.end("num"), ""
+            if suffix.strip().lower() == "k":
                 value *= 1000
-            elif suffix == "l":
+            elif suffix.lower() == "l":
                 value *= 100_000
             toks.append(_Tok("num", text[start:end], start, end, value))
+            if spaced_k:
+                toks.append(spaced_k)
         elif m.group("rupee"):
             toks.append(_Tok("currency", "₹", start, end))
         else:
@@ -331,6 +354,17 @@ class Amount:
 _NUMERIC_KINDS = {"num", "word", "hundred", "mult", "fixed", "offset"}
 
 
+def _en_compound(prev: _Tok | None, tok: _Tok) -> bool:
+    """English tens + unit ("twenty five"): one number. Hindi has a word for every number below 100."""
+    return (
+        prev is not None
+        and prev.kind == "word"
+        and prev.text.lower() in _EN_TENS
+        and tok.kind == "word"
+        and 0 < tok.value < 10
+    )
+
+
 def _starts_new_amount(prev: _Tok | None, tok: _Tok) -> bool:
     """Two adjacent number tokens that do not combine into one amount ("1500 2000", "do teen")."""
     if prev is None or prev.kind not in {"num", "word", "fixed"}:
@@ -338,8 +372,7 @@ def _starts_new_amount(prev: _Tok | None, tok: _Tok) -> bool:
     if tok.kind == "num":
         return True
     if tok.kind == "word":
-        # English tens + unit ("twenty five") is one amount; Hindi has a word for every number below 100.
-        return not (prev.kind == "word" and prev.text.lower() in _EN_TENS and 0 < tok.value < 10)
+        return not _en_compound(prev, tok)
     return tok.kind in {"fixed", "offset"}
 
 
@@ -394,7 +427,8 @@ def find_amounts(text: str, *, anchored_only: bool = True) -> list[Amount]:
     for i, tok in enumerate(toks):
         gap = text[last_end : tok.start] if i else ""
         last_end = tok.end
-        if run and gap.strip():  # punctuation between two tokens ends an amount: "23 hazaar, 3 ghante"
+        if run and gap.strip() and not (gap == "-" and _en_compound(prev, tok)):
+            # punctuation between two tokens ends an amount: "23 hazaar, 3 ghante" (but "twenty-five" is one)
             close(False)
             currency_before = False
             prev = None
@@ -432,10 +466,15 @@ def find_amounts(text: str, *, anchored_only: bool = True) -> list[Amount]:
     return amounts
 
 
+_MINUS_BEFORE = re.compile(r"[-\u2212]\s*(?:₹|rs\.?|inr)?\s*$", re.IGNORECASE)
+
+
 def parse_amount(text: str) -> Decimal | None:
     """The single amount `text` writes, or None if it has none or more than one."""
     found = find_amounts(text, anchored_only=False)
     if len(found) != 1:
+        return None
+    if _MINUS_BEFORE.search(text[: found[0].start]):  # "-4500" is not 4500; amounts are never negative
         return None
     leftover = (text[: found[0].start] + " " + text[found[0].end :]).lower()
     for tok in _classify(leftover):

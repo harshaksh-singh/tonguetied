@@ -7,12 +7,14 @@ Romanized Hindi is told from English by its function words, so a Hinglish messag
 from __future__ import annotations
 
 import re
-from typing import Literal
+from collections.abc import Mapping, Sequence
+from typing import Any, Literal
 
 Lang = Literal["en", "hi-Deva", "hi-Latn"]
 LANGS: tuple[Lang, ...] = ("en", "hi-Deva", "hi-Latn")
 
 _DEVA = re.compile(r"[ऀ-ॣ॰-ॿ]")
+_DEVA_WORD = re.compile(r"[ऀ-ॣ॰-ॿ]+")
 _LATIN = re.compile(r"[A-Za-z]")
 _WORD = re.compile(r"[A-Za-z]+")
 
@@ -171,6 +173,29 @@ def detect(text: str) -> Lang:
     markers = sum(1 for w in words if w in HINGLISH_MARKERS)
     if markers >= 2 or (words and markers / len(words) >= 0.25):
         return "hi-Latn"
+    # Hindi words in Devanagari around English loanwords in Latin letters ("मेरा ticket cancel करो"): the Latin
+    # letters outnumber the Devanagari ones, but the Hindi is in Devanagari
+    deva_words = len(_DEVA_WORD.findall(text))
+    if deva_words and deva_words * 3 >= deva_words + len(words):
+        return "hi-Deva"
+    return "en"
+
+
+def conversation_lang(messages: Sequence[Mapping[str, Any]]) -> Lang:
+    """The user's language over a conversation, read from the latest user message that carries a language signal.
+
+    A bare answer to a clarifying question ("2", "3AC", "sleeper", "4500") says nothing about language, so it keeps
+    the language of the user's last message that does. A message carries a signal when it is detected as Hindi in
+    either script, or has at least three Latin words (enough to call it English). Devanagari text always detects as
+    hi-Deva unless it has three or more Latin words, so it needs no separate rule. With no signal anywhere: `en`.
+    """
+    for m in reversed(messages):
+        content = m.get("content")
+        if m.get("role") != "user" or not isinstance(content, str):
+            continue
+        lang = detect(content)
+        if lang != "en" or len(_WORD.findall(content)) >= 3:
+            return lang
     return "en"
 
 

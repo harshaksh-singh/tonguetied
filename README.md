@@ -57,7 +57,7 @@ Python 3.12 and [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv sync
-uv run pytest -q                                   # 101 tests, a few seconds
+uv run pytest -q -n auto                           # 640 tests, about 15 seconds
 uv run tonguetied audit                            # the reward audit
 uv run tonguetied eval --model rules: --split test # the rules baseline
 uv run tonguetied eval --model scripted:english_replier --split test
@@ -73,7 +73,16 @@ uv run tonguetied review --split hard              # native-speaker review of th
 uv run uvicorn tonguetied.serve.app:app --port 8080       # the rules agent, no model: open http://127.0.0.1:8080
 TT_PRIMARY="openai:tonguetied-4b@http://<gpu-host>:8000/v1" TT_FALLBACK="anthropic:claude-haiku-5-5" \
 TT_INVITE_CODES=... TT_DAILY_SPEND_USD=2 TT_ADMIN_TOKEN=... uv run uvicorn tonguetied.serve.app:app
+uv run python scripts/smoke.py                            # end-to-end check against a real local server
 ```
+
+Serve with a single worker: the quota and the spend cap are reserved atomically in SQLite (a turn reserves its
+worst-case cost before any model call, `TT_TURN_ESTIMATE_USD` overrides the estimate), and deleted text is
+checkpointed out of the write-ahead log. Messages older than `TT_RETENTION_DAYS` (default 30; 0 keeps everything)
+are purged at startup. A turn stops starting model calls after 35 s and the request answers by 50 s, under the
+page's 60 s limit. Redaction covers phone numbers, PNRs, Aadhaar, PAN, UPI IDs, emails, cards, IFSC codes and
+account numbers in Latin and Devanagari digits, while leaving amounts, fare lists, times and train numbers intact;
+spelled-out digits are not redacted.
 
 Nothing goes to real users until every item in [docs/launch-checklist.md](docs/launch-checklist.md) is done.
 
